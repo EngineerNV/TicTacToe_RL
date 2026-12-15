@@ -8,13 +8,31 @@ Board positions (linear index):
   6 | 7 | 8
 
 Values:  0 = empty,  1 = O (opponent),  2 = X (AI)
-The AI always plays as X (player 2).
+In saved states the learner is always encoded as 2, even when playing O.
 """
 
 import random
 import json
 
 from ticTac import ticTac
+
+
+SWAP = str.maketrans("12", "21")
+
+
+def normalize_table(table):
+    """Legacy files encode the second-moving learner as 1. New tables can
+    also contain equal-count boards for learners taking the opening turn.
+    Normalize row by row so continued training of legacy files works too.
+    """
+    normalized = {}
+    for key, row in table.items():
+        if key.count("2") > key.count("1"):
+            normalized[key.translate(SWAP)] = row
+    for key, row in table.items():
+        if key.count("2") <= key.count("1"):
+            normalized[key] = row
+    return normalized
 
 
 class qLearning:
@@ -36,7 +54,7 @@ class qLearning:
     def loadTable(self, fileName: str):
         """Load a previously trained Q-table from a JSON file."""
         with open(fileName, 'r') as fp:
-            self.qTable = json.load(fp)
+            self.qTable = normalize_table(json.load(fp))
 
     def saveTable(self, fileName: str):
         """Persist the current Q-table to a JSON file."""
@@ -81,17 +99,21 @@ class qLearning:
         """
         reward = game.moveReward(player)
 
-        if game.checkWin(False):
-            # Terminal state: no future value
+        return self.update_transition(state, action, reward, nextState,
+                                      [] if game.checkWin(False) else game.emptySpaces())
+
+    def update_transition(self, state, action, reward, nextState, legal):
+        if not legal:
             target = reward
         else:
             # Only consider Q-values for cells that are still empty
-            future_qs = [self.getQ(nextState)[i] for i in game.emptySpaces()]
+            future_qs = [self.getQ(nextState)[i] for i in legal]
             target = reward + self.discountRate * max(future_qs)
 
         current  = self.getQ(state, action)
         new_val  = current * (1 - self.learningRate) + self.learningRate * target
         self.updateQ(state, action, new_val)
+        return new_val
 
     # -----------------------------------------------------------------------
     # Action selection
@@ -103,7 +125,7 @@ class qLearning:
         Returns the linear board index of the chosen action.
         """
         empty   = game.emptySpaces()
-        q_vals  = self.getQ(state)
+        q_vals  = self.qTable.get(state, [0.0] * 9)
         # Filter to only legal (empty) cells, then pick the argmax
         action  = max(empty, key=lambda i: q_vals[i])
         game.playerTurn_linBoard(ai_player, action)

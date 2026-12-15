@@ -8,6 +8,9 @@ Usage
   GUI (recommended):
       python3 main.py -gui
 
+  Classic Tkinter GUI:
+      python3 main.py -tk
+
   Play against the AI in the terminal:
       python3 main.py -p table.json
 
@@ -82,7 +85,10 @@ def main():
     mode = sys.argv[1]
 
     if mode == '-gui':
-        # Launch the tkinter GUI
+        from playground import launch
+        launch()
+
+    elif mode == '-tk':
         try:
             from gui import launch
         except ModuleNotFoundError:
