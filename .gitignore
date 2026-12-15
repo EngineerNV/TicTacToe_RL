@@ -35,3 +35,12 @@ env/
 # OS
 .DS_Store
 Thumbs.db
+
+node_modules/
+output/
+.gridmind/
+.venv/
+.pytest_cache/
+
+# Local development notes
+/progress.md
